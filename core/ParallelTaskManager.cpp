@@ -77,9 +77,7 @@ namespace vkbase
                     task->thread.join();
                     task->callDetachAction();
                 }
-
-                return true;
-            },[](const auto&){});
+            });
         }
         runningThreads=0;
     }

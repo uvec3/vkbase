@@ -38,15 +38,29 @@ namespace vkbase
     public:
         GlobalAutoParallelTaskManager():AutoParallelTaskManager(128,INT32_MAX,false){}
 
-        template<typename TaskFunc, typename FinisherFunc>
+        template<SingleTaskFunc TaskFunc>
+        friend void runTask(TaskFunc&& task);
+        template<TaskCallable TaskFunc, typename FinisherFunc>
         friend void runTask(TaskFunc&& task, FinisherFunc&& taskFinisher);
+        template<TaskCallable TaskFunc, typename FinisherFunc, typename DetachAction>
+        friend void runTask(TaskFunc&& task, FinisherFunc&& taskFinisher, DetachAction&& detachAction);
         friend int destroy();
     };
     struct WaitToken;
-    template<typename TaskFunc, typename FinisherFunc>
+    template<SingleTaskFunc TaskFunc>
+    void runTask(TaskFunc&& task)
+    {
+        globalTaskManager.runTask(std::forward<TaskFunc>(task));
+    }
+    template<TaskCallable TaskFunc, typename FinisherFunc>
     void runTask(TaskFunc&& task, FinisherFunc&& taskFinisher)
     {
         globalTaskManager.runTask(std::forward<TaskFunc>(task), std::forward<FinisherFunc>(taskFinisher));
+    }
+    template<TaskCallable TaskFunc, typename FinisherFunc, typename DetachAction>
+    void runTask(TaskFunc&& task, FinisherFunc&& taskFinisher, DetachAction&& detachAction)
+    {
+        globalTaskManager.runTask(std::forward<TaskFunc>(task), std::forward<FinisherFunc>(taskFinisher), std::forward<DetachAction>(detachAction));
     }
 
 
@@ -127,12 +141,9 @@ namespace vkbase
     template<typename FinisherFunc>
     void doAfter(WaitToken wait_token, FinisherFunc&& taskFinisher)
     {
-        vkbase::runTask([wait_token]()
-        {
-            (void)wait_token.wait();
-            return std::tuple<>();
-        },
-        [taskFinisher=std::move(taskFinisher)](std::tuple<>) mutable {taskFinisher();});
+        vkbase::runTask(
+            [wait_token]() { (void)wait_token.wait(); },
+            std::forward<FinisherFunc>(taskFinisher));
     }
 
     void addDeviseExtension(const char* extension);
@@ -365,8 +376,4 @@ namespace vkbase
     using DynamicCommandBufferGraphics=DynamicCommandBuffer<graphicsQueue,commandPoolResetGraphics,graphicsTimelineSemaphore,graphicsTimelineSemaphore_counter>;
     using DynamicCommandBufferCompute= DynamicCommandBuffer<graphicsQueue,commandPoolResetGraphics,graphicsTimelineSemaphore,graphicsTimelineSemaphore_counter>;
     using DynamicCommandBufferTransfer=DynamicCommandBuffer<graphicsQueue,commandPoolResetGraphics,graphicsTimelineSemaphore,graphicsTimelineSemaphore_counter>;
-
-
-
-
 }
